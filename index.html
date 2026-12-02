@@ -2,6 +2,7 @@
 <html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Cache-Control" content="no-cache">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}</style>
 </head><body>
 <title>Adjudica Aanbestedingsmonitor</title>
@@ -261,7 +262,7 @@ const voorbeeld = {gegenereerd:"2026-10-27T07:00:00", voorbeeld:true,
 
 async function laad(){
   if (INGEBED) return INGEBED;
-  try{const r = await fetch("data.json",{cache:"no-store"}); if(r.ok) return await r.json();}catch(e){}
+  try{const r = await fetch("data.json?t="+Date.now(),{cache:"no-store"}); if(r.ok) return await r.json();}catch(e){}
   return voorbeeld;
 }
 
@@ -481,6 +482,21 @@ laad().then(d=>{DATA=d; DATA.coming_up=DATA.coming_up||[]; if(state.luik!=="favo
   // favorieten van vóór de database: vul met de volledige gegevens
   for (const id of Object.keys(state.fav)) if(!state.fav[id]){ const it=alleItems().find(x=>x.id===id); if(it) state.fav[id]=slimItem(it); else delete state.fav[id]; }
   document.getElementById("open").checked = state.luik!=="niet_gegund" && state.luik!=="favorieten"; render(); startFavDb();});
+
+/* Verouderde gegevens vermijden: herladen als de pagina uit de cache van de browser terugkomt
+   of na een tijd weer zichtbaar wordt (bv. via een bladwijzer of een open tabblad). */
+let geladenOm = Date.now();
+window.addEventListener("pageshow", e => { if (e.persisted && !INGEBED) location.reload(); });
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || INGEBED || Date.now() - geladenOm < 30*60*1000) return;
+  geladenOm = Date.now();
+  try {
+    const r = await fetch("data.json?t="+Date.now(), {cache:"no-store"});
+    if (!r.ok) return;
+    const d = await r.json();
+    if (DATA && d.run && DATA.run && d.run.tijdstip !== DATA.run.tijdstip) { DATA = d; DATA.coming_up = DATA.coming_up||[]; render(); }
+  } catch(e) {}
+});
 </script>
 
 </body></html>
